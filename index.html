@@ -230,6 +230,7 @@
   .modal-actions .action-btn { flex: 1; }
   .copy-btn { background: var(--accent); color: #fff; }
   .share-btn { background: #25d366; color: #fff; }
+  .excel-btn { background: #107c41; color: #fff; }
   .reset-option {
     display: block;
     width: 100%;
@@ -306,6 +307,9 @@
     <div class="modal-actions">
       <button class="action-btn copy-btn" id="copyBtn">Copy</button>
       <button class="action-btn share-btn" id="shareBtn">Share</button>
+    </div>
+    <div class="modal-actions" style="border-top:none;padding-top:0">
+      <button class="action-btn excel-btn" id="excelBtn">Export to Excel (.xlsx)</button>
     </div>
   </div>
 </div>
@@ -601,6 +605,145 @@
     try { document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
   }
+
+  // ---- Excel (.xlsx) export: minimal OOXML workbook in a stored zip ----
+  function crc32(data) {
+    var table = crc32.table;
+    if (!table) {
+      table = crc32.table = [];
+      for (var n = 0; n < 256; n++) {
+        var c = n;
+        for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        table[n] = c >>> 0;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < data.length; i++) crc = (crc >>> 8) ^ table[(crc ^ data[i]) & 0xFF];
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function makeZip(entries) {
+    var enc = new TextEncoder();
+    var parts = [], central = [], offset = 0;
+    entries.forEach(function (e) {
+      var name = enc.encode(e.name);
+      var data = enc.encode(e.content);
+      var crc = crc32(data);
+      var local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true);
+      local.setUint16(4, 20, true);
+      local.setUint16(12, 0x2921, true);
+      local.setUint32(14, crc, true);
+      local.setUint32(18, data.length, true);
+      local.setUint32(22, data.length, true);
+      local.setUint16(26, name.length, true);
+      parts.push(new Uint8Array(local.buffer), name, data);
+      var cd = new DataView(new ArrayBuffer(46));
+      cd.setUint32(0, 0x02014b50, true);
+      cd.setUint16(4, 20, true);
+      cd.setUint16(6, 20, true);
+      cd.setUint16(14, 0x2921, true);
+      cd.setUint32(16, crc, true);
+      cd.setUint32(20, data.length, true);
+      cd.setUint32(24, data.length, true);
+      cd.setUint16(28, name.length, true);
+      cd.setUint32(42, offset, true);
+      central.push(new Uint8Array(cd.buffer), name);
+      offset += 30 + name.length + data.length;
+    });
+    var centralSize = 0;
+    central.forEach(function (p) { centralSize += p.length; });
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, entries.length, true);
+    end.setUint16(10, entries.length, true);
+    end.setUint32(12, centralSize, true);
+    end.setUint32(16, offset, true);
+    var all = parts.concat(central, [new Uint8Array(end.buffer)]);
+    var total = 0;
+    all.forEach(function (p) { total += p.length; });
+    var out = new Uint8Array(total), pos = 0;
+    all.forEach(function (p) { out.set(p, pos); pos += p.length; });
+    return out;
+  }
+
+  function buildXlsx() {
+    function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function colRef(i) {
+      var n = i, s = '';
+      do { s = String.fromCharCode(65 + n % 26) + s; n = Math.floor(n / 26) - 1; } while (n >= 0);
+      return s;
+    }
+    var rowsXml = '', r = 0;
+    function addRow(cells) {
+      r++;
+      if (!cells.length) { rowsXml += '<row r="' + r + '"/>'; return; }
+      rowsXml += '<row r="' + r + '">';
+      cells.forEach(function (c, i) {
+        var ref = colRef(i) + r, s = c.b ? ' s="1"' : '';
+        if (typeof c.v === 'number') rowsXml += '<c r="' + ref + '"' + s + '><v>' + c.v + '</v></c>';
+        else if (c.v) rowsXml += '<c r="' + ref + '" t="inlineStr"' + s + '><is><t>' + esc(c.v) + '</t></is></c>';
+        else rowsXml += '<c r="' + ref + '"' + s + '/>';
+      });
+      rowsXml += '</row>';
+    }
+    function zeros() { return SIZES.map(function () { return 0; }); }
+    function sum(a) { var t = 0; a.forEach(function (v) { t += v; }); return t; }
+
+    addRow([{ v: 'C3 Stock Count', b: 1 }]);
+    addRow([{ v: 'Date: ' + new Date().toLocaleString() }]);
+    addRow([]);
+    addRow([{ v: 'Category', b: 1 }, { v: 'Price', b: 1 }]
+      .concat(SIZES.map(function (s) { return { v: s, b: 1 }; }), [{ v: 'Total', b: 1 }]));
+
+    var grandPerSize = zeros(), grand = 0;
+    CATEGORIES.forEach(function (cat) {
+      var catPerSize = zeros();
+      PRICES.forEach(function (p) {
+        var vals = SIZES.map(function (s) { return counts[cat.id][p][s]; });
+        vals.forEach(function (v, i) { catPerSize[i] += v; });
+        addRow([{ v: cat.label }, { v: p }]
+          .concat(vals.map(function (v) { return { v: v }; }), [{ v: sum(vals), b: 1 }]));
+      });
+      var catSum = sum(catPerSize);
+      catPerSize.forEach(function (v, i) { grandPerSize[i] += v; });
+      grand += catSum;
+      addRow([{ v: cat.label + ' Total', b: 1 }, { v: '' }]
+        .concat(catPerSize.map(function (v) { return { v: v, b: 1 }; }), [{ v: catSum, b: 1 }]));
+      addRow([]);
+    });
+    addRow([{ v: 'GRAND TOTAL', b: 1 }, { v: '' }]
+      .concat(grandPerSize.map(function (v) { return { v: v, b: 1 }; }), [{ v: grand, b: 1 }]));
+
+    var lastCol = 2 + SIZES.length + 1;
+    var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<cols><col min="1" max="1" width="18" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/>' +
+      '<col min="3" max="' + lastCol + '" width="8" customWidth="1"/></cols>' +
+      '<sheetData>' + rowsXml + '</sheetData></worksheet>';
+
+    return makeZip([
+      { name: '[Content_Types].xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+      { name: '_rels/.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+      { name: 'xl/workbook.xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Stock Count" sheetId="1" r:id="rId1"/></sheets></workbook>' },
+      { name: 'xl/_rels/workbook.xml.rels', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+      { name: 'xl/styles.xml', content: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>' },
+      { name: 'xl/worksheets/sheet1.xml', content: sheet }
+    ]);
+  }
+
+  document.getElementById('excelBtn').addEventListener('click', function () {
+    var bytes = buildXlsx();
+    var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'C3-Stock-Count_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    showToast('Excel file downloaded');
+  });
 
   document.getElementById('shareBtn').addEventListener('click', function () {
     var text = buildSummary();

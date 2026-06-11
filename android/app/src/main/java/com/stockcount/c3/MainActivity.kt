@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -86,7 +87,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -529,6 +532,41 @@ fun StockCountApp() {
                         Spacer(Modifier.width(6.dp))
                         Text("Share")
                     }
+                }
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+                            val stamp = SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.getDefault())
+                                .format(Date())
+                            val file = File(dir, "C3-Stock-Count_$stamp.xlsx")
+                            val dateText = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+                                .format(Date())
+                            XlsxExporter.export(file, dateText) { c, p, s ->
+                                counts[key(c, p, s)] ?: 0
+                            }
+                            val uri = FileProvider.getUriForFile(
+                                context, "com.stockcount.c3.fileprovider", file
+                            )
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(
+                                Intent.createChooser(intent, "Send Excel file")
+                            )
+                        } catch (e: Exception) {
+                            scope.launch { snackbarHostState.showSnackbar("Excel export failed") }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Export to Excel (.xlsx)")
                 }
             }
         }

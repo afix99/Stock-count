@@ -35,6 +35,7 @@ Requires Android Studio (or Android SDK 35) and JDK 17+. Minimum supported phone
 - Tap the number to type a quantity directly
 - Every tap is auto-saved — closing the app never loses the count
 - **Summary** generates the report grouped by sleeve type with subtotals, category totals and a grand total, with one-tap **Copy** and **Share** (WhatsApp, email, etc.)
+- **Export to Excel (.xlsx)** — one tap builds a real Excel workbook (Category | Price | XS–5XL | Total, with subtotal and grand-total rows) and opens the share sheet; the web version downloads the file directly
 - **Reset** can clear just the current sleeve category or everything, with an **Undo** snackbar
 - Dark mode follows the phone's system setting
 
