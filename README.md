@@ -1,6 +1,6 @@
 # C3 Stock Count App
 
-A simple app for manually counting C3 stock by **price category** (RM25 / RM35 / RM45 / RM55) and **size** (XS–XL) — no SKU details needed.
+A simple app for manually counting C3 stock by **sleeve type** (Short / Long Sleeve), **price category** (RM25 / RM35 / RM45 / RM55) and **size** (XS–XL) — no SKU details needed.
 
 Two versions are included:
 
@@ -29,11 +29,14 @@ Requires Android Studio (or Android SDK 35) and JDK 17+. Minimum supported phone
 
 ### Features
 
+- **Short Sleeve / Long Sleeve** switcher, each with its own accent colour and running total
 - Price tabs with live subtotals; big +/− buttons per size, sized for thumbs
-- Tap the number to type a quantity directly (for counting whole stacks)
+- **Long-press + or −** to count by 5 — handy for stacks
+- Tap the number to type a quantity directly
 - Every tap is auto-saved — closing the app never loses the count
-- **Summary** generates the report in the required format with subtotals and a grand total, with one-tap **Copy** and **Share** (WhatsApp, email, etc.)
-- **Reset** clears all counts after a confirmation
+- **Summary** generates the report grouped by sleeve type with subtotals, category totals and a grand total, with one-tap **Copy** and **Share** (WhatsApp, email, etc.)
+- **Reset** can clear just the current sleeve category or everything, with an **Undo** snackbar
+- Dark mode follows the phone's system setting
 
 ## Web version
 

@@ -8,38 +8,64 @@
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+  :root { --accent: #1a73e8; --accent-soft: rgba(26,115,232,.14); }
+  body.cat-LS { --accent: #7c3aed; --accent-soft: rgba(124,58,237,.14); }
+
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background: #f1f3f6;
     color: #1f2430;
-    padding-bottom: 90px;
+    padding-bottom: 96px;
   }
 
   header {
-    background: #1a73e8;
-    color: #fff;
-    padding: 14px 16px;
+    background: #fff;
+    padding: 14px 16px 10px;
     position: sticky;
     top: 0;
     z-index: 10;
-    box-shadow: 0 2px 6px rgba(0,0,0,.15);
   }
-  header h1 { font-size: 1.15rem; font-weight: 700; }
-  header p { font-size: .78rem; opacity: .85; margin-top: 2px; }
+  header h1 { font-size: 1.15rem; font-weight: 800; }
+  header p { font-size: .75rem; color: #8a93a3; margin-top: 2px; }
+
+  .cat-switch {
+    display: flex;
+    gap: 10px;
+    background: #fff;
+    padding: 0 16px 12px;
+    position: sticky;
+    top: 56px;
+    z-index: 10;
+  }
+  .cat-btn {
+    flex: 1;
+    border: 1px solid #e2e6ec;
+    background: #fff;
+    border-radius: 14px;
+    padding: 9px 4px;
+    text-align: center;
+    cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+  .cat-btn .cat-name { font-size: .92rem; font-weight: 800; }
+  .cat-btn .cat-total { font-size: .7rem; font-weight: 600; color: #9ca3af; margin-top: 1px; }
+  .cat-btn.active { background: var(--accent); border-color: var(--accent); }
+  .cat-btn.active .cat-name { color: #fff; }
+  .cat-btn.active .cat-total { color: rgba(255,255,255,.85); }
 
   .tabs {
     display: flex;
     background: #fff;
     position: sticky;
-    top: 58px;
+    top: 122px;
     z-index: 9;
-    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    box-shadow: 0 2px 4px rgba(0,0,0,.06);
   }
   .tab {
     flex: 1;
-    padding: 12px 4px;
+    padding: 10px 4px;
     text-align: center;
-    font-size: .95rem;
+    font-size: .92rem;
     font-weight: 700;
     color: #6b7280;
     border: none;
@@ -47,32 +73,38 @@
     border-bottom: 3px solid transparent;
     cursor: pointer;
   }
-  .tab.active { color: #1a73e8; border-bottom-color: #1a73e8; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
   .tab .subtotal {
     display: block;
-    font-size: .7rem;
+    font-size: .68rem;
     font-weight: 600;
     color: #9ca3af;
     margin-top: 2px;
   }
-  .tab.active .subtotal { color: #1a73e8; }
+  .tab.active .subtotal { color: var(--accent); }
 
-  .panel { display: none; padding: 12px; }
-  .panel.active { display: block; }
+  .panel-wrap { padding: 12px; }
 
   .size-row {
     display: flex;
     align-items: center;
     background: #fff;
-    border-radius: 14px;
+    border-radius: 16px;
     padding: 10px 12px;
     margin-bottom: 10px;
     box-shadow: 0 1px 3px rgba(0,0,0,.06);
   }
   .size-label {
-    width: 48px;
-    font-size: 1.25rem;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 1.05rem;
     font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .controls {
     flex: 1;
@@ -82,8 +114,8 @@
     gap: 10px;
   }
   .btn {
-    width: 56px;
-    height: 56px;
+    width: 54px;
+    height: 54px;
     border-radius: 14px;
     border: none;
     font-size: 1.7rem;
@@ -93,52 +125,60 @@
     align-items: center;
     justify-content: center;
     user-select: none;
+    -webkit-user-select: none;
     touch-action: manipulation;
   }
   .btn:active { transform: scale(.93); }
-  .btn.minus { background: #fde8e8; color: #c81e1e; }
-  .btn.plus  { background: #def7ec; color: #057a55; }
+  .btn.minus { background: #fbe9e9; color: #d03a3a; }
+  .btn.plus  { background: #e2f5ed; color: #0e9f6e; }
 
   .count {
-    width: 86px;
-    height: 56px;
+    width: 84px;
+    height: 54px;
     text-align: center;
-    font-size: 1.5rem;
+    font-size: 1.45rem;
     font-weight: 800;
-    border: 2px solid #e5e7eb;
+    border: 2px solid #e8ebf0;
     border-radius: 12px;
-    background: #fafafa;
+    background: #fafbfc;
     color: #1f2430;
   }
-  .count:focus { outline: none; border-color: #1a73e8; background: #fff; }
+  .count:focus { outline: none; border-color: var(--accent); background: #fff; }
+
+  .tip {
+    text-align: center;
+    font-size: .72rem;
+    color: #a8aebb;
+    padding: 4px 16px 8px;
+  }
 
   .footer-bar {
     position: fixed;
     bottom: 0; left: 0; right: 0;
     background: #fff;
-    border-top: 1px solid #e5e7eb;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid #e8ebf0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
     display: flex;
     align-items: center;
     gap: 10px;
     z-index: 10;
   }
-  .grand-total { flex: 1; font-size: .85rem; color: #6b7280; }
-  .grand-total b { display: block; font-size: 1.3rem; color: #1f2430; }
+  .grand-total { flex: 1; }
+  .grand-total b { display: block; font-size: 1.25rem; font-weight: 800; }
+  .grand-total span { font-size: .72rem; color: #8a93a3; }
   .action-btn {
     border: none;
     border-radius: 12px;
     padding: 13px 16px;
-    font-size: .95rem;
+    font-size: .92rem;
     font-weight: 700;
     cursor: pointer;
     touch-action: manipulation;
   }
   .action-btn:active { transform: scale(.96); }
-  .summary-btn { background: #1a73e8; color: #fff; }
+  .summary-btn { background: var(--accent); color: #fff; }
   .reset-btn { background: #f3f4f6; color: #c81e1e; }
 
-  /* Summary modal */
   .modal-overlay {
     display: none;
     position: fixed;
@@ -163,7 +203,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 16px;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid #e8ebf0;
   }
   .modal-header h2 { font-size: 1.05rem; }
   .close-btn {
@@ -176,8 +216,8 @@
   }
   .modal-body { overflow-y: auto; padding: 16px; }
   .modal-body pre {
-    font-family: inherit;
-    font-size: .95rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .88rem;
     line-height: 1.55;
     white-space: pre-wrap;
   }
@@ -185,11 +225,25 @@
     display: flex;
     gap: 10px;
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-    border-top: 1px solid #e5e7eb;
+    border-top: 1px solid #e8ebf0;
   }
   .modal-actions .action-btn { flex: 1; }
-  .copy-btn { background: #1a73e8; color: #fff; }
+  .copy-btn { background: var(--accent); color: #fff; }
   .share-btn { background: #25d366; color: #fff; }
+  .reset-option {
+    display: block;
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 14px;
+    border: 1px solid #e8ebf0;
+    border-radius: 12px;
+    background: #fff;
+    font-size: .95rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+  }
+  .reset-option.danger { color: #c81e1e; }
 
   .toast {
     position: fixed;
@@ -198,38 +252,55 @@
     transform: translateX(-50%);
     background: #1f2430;
     color: #fff;
-    padding: 10px 18px;
+    padding: 10px 14px 10px 18px;
     border-radius: 999px;
     font-size: .85rem;
     opacity: 0;
     transition: opacity .25s;
     pointer-events: none;
     z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
-  .toast.show { opacity: 1; }
+  .toast.show { opacity: 1; pointer-events: auto; }
+  .toast button {
+    border: none;
+    background: none;
+    color: #8ab4f8;
+    font-weight: 800;
+    font-size: .85rem;
+    cursor: pointer;
+    padding: 4px;
+  }
 </style>
 </head>
-<body>
+<body class="cat-SS">
 
 <header>
   <h1>C3 Stock Count</h1>
-  <p>Count by price category &amp; size &middot; auto-saved on this device</p>
+  <p>Count by sleeve, price &amp; size &middot; auto-saved on this device</p>
 </header>
 
+<div class="cat-switch" id="catSwitch"></div>
 <div class="tabs" id="tabs"></div>
-<div id="panels"></div>
+<div class="panel-wrap" id="panel"></div>
+<div class="tip">Tip: long-press + or − to count by 5</div>
 
 <div class="footer-bar">
-  <div class="grand-total">Total counted<b id="grandTotal">0 pcs</b></div>
+  <div class="grand-total">
+    <b id="grandTotal">0 pcs</b>
+    <span id="catBreakdown"></span>
+  </div>
   <button class="action-btn reset-btn" id="resetBtn">Reset</button>
   <button class="action-btn summary-btn" id="summaryBtn">Summary</button>
 </div>
 
-<div class="modal-overlay" id="modalOverlay">
+<div class="modal-overlay" id="summaryOverlay">
   <div class="modal">
     <div class="modal-header">
       <h2>Stock Count Summary</h2>
-      <button class="close-btn" id="closeModal">&#10005;</button>
+      <button class="close-btn" data-close="summaryOverlay">&#10005;</button>
     </div>
     <div class="modal-body"><pre id="summaryText"></pre></div>
     <div class="modal-actions">
@@ -239,181 +310,287 @@
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="modal-overlay" id="resetOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Reset counts?</h2>
+      <button class="close-btn" data-close="resetOverlay">&#10005;</button>
+    </div>
+    <div class="modal-body">
+      <button class="reset-option" id="resetCurrent"></button>
+      <button class="reset-option danger" id="resetAll">Reset EVERYTHING</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastAction" style="display:none">UNDO</button></div>
 
 <script>
 (function () {
+  var CATEGORIES = [
+    { id: 'SS', label: 'Short Sleeve' },
+    { id: 'LS', label: 'Long Sleeve' }
+  ];
   var PRICES = ['RM25', 'RM35', 'RM45', 'RM55'];
   var SIZES = ['XS', 'S', 'M', 'L', 'XL'];
-  var STORAGE_KEY = 'c3-stock-count-v1';
+  var STORAGE_KEY = 'c3-stock-count-v2';
+  var OLD_KEY = 'c3-stock-count-v1';
 
   var counts = load();
+  var currentCat = 'SS';
+  var currentPrice = PRICES[0];
 
   function emptyCounts() {
     var c = {};
-    PRICES.forEach(function (p) {
-      c[p] = {};
-      SIZES.forEach(function (s) { c[p][s] = 0; });
+    CATEGORIES.forEach(function (cat) {
+      c[cat.id] = {};
+      PRICES.forEach(function (p) {
+        c[cat.id][p] = {};
+        SIZES.forEach(function (s) { c[cat.id][p][s] = 0; });
+      });
     });
     return c;
   }
 
   function load() {
+    var c = emptyCounts();
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         var saved = JSON.parse(raw);
-        var c = emptyCounts();
-        PRICES.forEach(function (p) {
-          SIZES.forEach(function (s) {
-            if (saved[p] && typeof saved[p][s] === 'number') c[p][s] = saved[p][s];
+        CATEGORIES.forEach(function (cat) {
+          PRICES.forEach(function (p) {
+            SIZES.forEach(function (s) {
+              if (saved[cat.id] && saved[cat.id][p] && typeof saved[cat.id][p][s] === 'number') {
+                c[cat.id][p][s] = saved[cat.id][p][s];
+              }
+            });
           });
         });
         return c;
       }
+      // migrate v1 (no sleeve category) into Short Sleeve
+      var old = localStorage.getItem(OLD_KEY);
+      if (old) {
+        var savedOld = JSON.parse(old);
+        PRICES.forEach(function (p) {
+          SIZES.forEach(function (s) {
+            if (savedOld[p] && typeof savedOld[p][s] === 'number') c.SS[p][s] = savedOld[p][s];
+          });
+        });
+        localStorage.removeItem(OLD_KEY);
+        save(c);
+      }
     } catch (e) {}
-    return emptyCounts();
+    return c;
   }
 
-  function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(counts)); } catch (e) {}
+  function save(c) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(c || counts)); } catch (e) {}
   }
 
-  // Build tabs and panels
+  function subtotal(catId, price) {
+    var t = 0;
+    SIZES.forEach(function (s) { t += counts[catId][price][s]; });
+    return t;
+  }
+  function catTotal(catId) {
+    var t = 0;
+    PRICES.forEach(function (p) { t += subtotal(catId, p); });
+    return t;
+  }
+  function grandTotal() {
+    var t = 0;
+    CATEGORIES.forEach(function (c) { t += catTotal(c.id); });
+    return t;
+  }
+
+  // ---- Build UI ----
+  var catSwitch = document.getElementById('catSwitch');
+  CATEGORIES.forEach(function (cat) {
+    var btn = document.createElement('button');
+    btn.className = 'cat-btn' + (cat.id === currentCat ? ' active' : '');
+    btn.dataset.cat = cat.id;
+    btn.innerHTML = '<div class="cat-name">' + cat.label + '</div><div class="cat-total" id="cattotal-' + cat.id + '">0 pcs</div>';
+    btn.addEventListener('click', function () {
+      currentCat = cat.id;
+      document.body.className = 'cat-' + cat.id;
+      document.querySelectorAll('.cat-btn').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.cat === cat.id);
+      });
+      render();
+    });
+    catSwitch.appendChild(btn);
+  });
+
   var tabsEl = document.getElementById('tabs');
-  var panelsEl = document.getElementById('panels');
-
   PRICES.forEach(function (price, i) {
     var tab = document.createElement('button');
     tab.className = 'tab' + (i === 0 ? ' active' : '');
     tab.dataset.price = price;
     tab.innerHTML = price + '<span class="subtotal" id="sub-' + price + '">0 pcs</span>';
-    tab.addEventListener('click', function () { selectTab(price); });
+    tab.addEventListener('click', function () {
+      currentPrice = price;
+      document.querySelectorAll('.tab').forEach(function (t) {
+        t.classList.toggle('active', t.dataset.price === price);
+      });
+      render();
+    });
     tabsEl.appendChild(tab);
+  });
 
-    var panel = document.createElement('div');
-    panel.className = 'panel' + (i === 0 ? ' active' : '');
-    panel.id = 'panel-' + price;
+  var panel = document.getElementById('panel');
 
+  function attachHold(btn, fire) {
+    // tap = 1, long-press = 5
+    var timer = null, longFired = false;
+    function start(e) {
+      longFired = false;
+      timer = setTimeout(function () {
+        longFired = true;
+        fire(5);
+        if (navigator.vibrate) navigator.vibrate(25);
+      }, 450);
+    }
+    function end(e) {
+      clearTimeout(timer);
+      if (e.type !== 'touchcancel' && e.type !== 'mouseleave' && !longFired) {
+        fire(1);
+        if (navigator.vibrate) navigator.vibrate(8);
+      }
+      longFired = false;
+    }
+    btn.addEventListener('touchstart', function (e) { e.preventDefault(); start(e); }, { passive: false });
+    btn.addEventListener('touchend', function (e) { e.preventDefault(); end(e); });
+    btn.addEventListener('touchcancel', end);
+    btn.addEventListener('mousedown', start);
+    btn.addEventListener('mouseup', end);
+    btn.addEventListener('mouseleave', end);
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  function buildPanel() {
+    panel.innerHTML = '';
     SIZES.forEach(function (size) {
       var row = document.createElement('div');
       row.className = 'size-row';
       row.innerHTML =
         '<div class="size-label">' + size + '</div>' +
         '<div class="controls">' +
-          '<button class="btn minus" aria-label="minus">&minus;</button>' +
-          '<input class="count" type="number" inputmode="numeric" min="0" id="count-' + price + '-' + size + '">' +
-          '<button class="btn plus" aria-label="plus">+</button>' +
+          '<button class="btn minus" aria-label="decrease ' + size + '">&minus;</button>' +
+          '<input class="count" type="number" inputmode="numeric" min="0" id="count-' + size + '">' +
+          '<button class="btn plus" aria-label="increase ' + size + '">+</button>' +
         '</div>';
 
       var input = row.querySelector('.count');
-      row.querySelector('.minus').addEventListener('click', function () { change(price, size, -1); });
-      row.querySelector('.plus').addEventListener('click', function () { change(price, size, +1); });
+      attachHold(row.querySelector('.minus'), function (n) { change(size, -n); });
+      attachHold(row.querySelector('.plus'), function (n) { change(size, +n); });
       input.addEventListener('input', function () {
         var v = parseInt(input.value, 10);
-        counts[price][size] = (isNaN(v) || v < 0) ? 0 : v;
+        counts[currentCat][currentPrice][size] = (isNaN(v) || v < 0) ? 0 : Math.min(v, 99999);
         save();
         updateTotals();
       });
-      input.addEventListener('blur', function () { input.value = counts[price][size]; });
-
+      input.addEventListener('blur', function () {
+        input.value = counts[currentCat][currentPrice][size];
+      });
       panel.appendChild(row);
-    });
-
-    panelsEl.appendChild(panel);
-  });
-
-  function selectTab(price) {
-    document.querySelectorAll('.tab').forEach(function (t) {
-      t.classList.toggle('active', t.dataset.price === price);
-    });
-    document.querySelectorAll('.panel').forEach(function (p) {
-      p.classList.toggle('active', p.id === 'panel-' + price);
     });
   }
 
-  function change(price, size, delta) {
-    var v = counts[price][size] + delta;
+  function change(size, delta) {
+    var v = counts[currentCat][currentPrice][size] + delta;
     if (v < 0) v = 0;
-    counts[price][size] = v;
-    document.getElementById('count-' + price + '-' + size).value = v;
+    counts[currentCat][currentPrice][size] = v;
+    document.getElementById('count-' + size).value = v;
     save();
     updateTotals();
-    if (navigator.vibrate) navigator.vibrate(8);
   }
 
   function updateTotals() {
-    var grand = 0;
     PRICES.forEach(function (p) {
-      var sub = 0;
-      SIZES.forEach(function (s) { sub += counts[p][s]; });
-      document.getElementById('sub-' + p).textContent = sub + ' pcs';
-      grand += sub;
+      document.getElementById('sub-' + p).textContent = subtotal(currentCat, p) + ' pcs';
     });
-    document.getElementById('grandTotal').textContent = grand + ' pcs';
+    var parts = [];
+    CATEGORIES.forEach(function (c) {
+      document.getElementById('cattotal-' + c.id).textContent = catTotal(c.id) + ' pcs';
+      parts.push(c.label.split(' ')[0] + ' ' + catTotal(c.id));
+    });
+    document.getElementById('grandTotal').textContent = grandTotal() + ' pcs';
+    document.getElementById('catBreakdown').textContent = parts.join(' · ');
   }
 
-  function refreshInputs() {
-    PRICES.forEach(function (p) {
-      SIZES.forEach(function (s) {
-        document.getElementById('count-' + p + '-' + s).value = counts[p][s];
-      });
+  function render() {
+    SIZES.forEach(function (s) {
+      document.getElementById('count-' + s).value = counts[currentCat][currentPrice][s];
     });
     updateTotals();
   }
 
   function buildSummary() {
-    var lines = ['C3 Stock Count', 'Date: ' + new Date().toLocaleString(), ''];
-    var grand = 0;
-    PRICES.forEach(function (p) {
-      lines.push(p);
-      var sub = 0;
-      SIZES.forEach(function (s) {
-        lines.push(s + ' : ' + counts[p][s] + ' pcs');
-        sub += counts[p][s];
-      });
-      lines.push('Subtotal : ' + sub + ' pcs');
+    var lines = ['C3 Stock Count', 'Date: ' + new Date().toLocaleString()];
+    CATEGORIES.forEach(function (cat) {
       lines.push('');
-      grand += sub;
+      lines.push('== ' + cat.label.toUpperCase() + ' ==');
+      PRICES.forEach(function (p) {
+        lines.push('');
+        lines.push(p);
+        SIZES.forEach(function (s) {
+          lines.push(s + ' : ' + counts[cat.id][p][s] + ' pcs');
+        });
+        lines.push('Subtotal : ' + subtotal(cat.id, p) + ' pcs');
+      });
+      lines.push('');
+      lines.push(cat.label + ' Total : ' + catTotal(cat.id) + ' pcs');
     });
-    lines.push('GRAND TOTAL : ' + grand + ' pcs');
+    lines.push('');
+    lines.push('GRAND TOTAL : ' + grandTotal() + ' pcs');
     return lines.join('\n');
   }
 
-  // Footer actions
-  var overlay = document.getElementById('modalOverlay');
-  var summaryText = document.getElementById('summaryText');
+  // ---- Toast with optional undo ----
   var toast = document.getElementById('toast');
-  var toastTimer;
+  var toastMsg = document.getElementById('toastMsg');
+  var toastAction = document.getElementById('toastAction');
+  var toastTimer, undoFn = null;
 
-  function showToast(msg) {
-    toast.textContent = msg;
+  function showToast(msg, withUndo) {
+    toastMsg.textContent = msg;
+    toastAction.style.display = withUndo ? 'inline' : 'none';
     toast.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+    toastTimer = setTimeout(function () {
+      toast.classList.remove('show');
+      undoFn = null;
+    }, withUndo ? 5000 : 1800);
   }
+  toastAction.addEventListener('click', function () {
+    if (undoFn) undoFn();
+    undoFn = null;
+    toast.classList.remove('show');
+  });
+
+  // ---- Modals ----
+  function openModal(id) { document.getElementById(id).classList.add('open'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+  document.querySelectorAll('.close-btn').forEach(function (b) {
+    b.addEventListener('click', function () { closeModal(b.dataset.close); });
+  });
+  document.querySelectorAll('.modal-overlay').forEach(function (ov) {
+    ov.addEventListener('click', function (e) { if (e.target === ov) ov.classList.remove('open'); });
+  });
 
   document.getElementById('summaryBtn').addEventListener('click', function () {
-    summaryText.textContent = buildSummary();
-    overlay.classList.add('open');
-  });
-
-  document.getElementById('closeModal').addEventListener('click', function () {
-    overlay.classList.remove('open');
-  });
-  overlay.addEventListener('click', function (e) {
-    if (e.target === overlay) overlay.classList.remove('open');
+    document.getElementById('summaryText').textContent = buildSummary();
+    openModal('summaryOverlay');
   });
 
   document.getElementById('copyBtn').addEventListener('click', function () {
     var text = buildSummary();
+    function done() { showToast('Copied to clipboard'); closeModal('summaryOverlay'); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () {
-        showToast('Copied to clipboard');
-      }, function () { fallbackCopy(text); });
-    } else {
-      fallbackCopy(text);
-    }
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+    } else { fallbackCopy(text); done(); }
   });
 
   function fallbackCopy(text) {
@@ -421,8 +598,7 @@
     ta.value = text;
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); showToast('Copied to clipboard'); }
-    catch (e) { showToast('Copy failed - select text manually'); }
+    try { document.execCommand('copy'); } catch (e) {}
     document.body.removeChild(ta);
   }
 
@@ -435,16 +611,41 @@
     }
   });
 
+  // ---- Reset with undo ----
+  function catLabel(id) {
+    return CATEGORIES.filter(function (c) { return c.id === id; })[0].label;
+  }
+
   document.getElementById('resetBtn').addEventListener('click', function () {
-    if (confirm('Reset ALL counts to zero? This cannot be undone.')) {
-      counts = emptyCounts();
-      save();
-      refreshInputs();
-      showToast('All counts reset');
-    }
+    document.getElementById('resetCurrent').textContent = 'Reset ' + catLabel(currentCat) + ' only';
+    openModal('resetOverlay');
   });
 
-  refreshInputs();
+  function doReset(catId) {
+    var snapshot = JSON.parse(JSON.stringify(counts));
+    CATEGORIES.forEach(function (c) {
+      if (catId && c.id !== catId) return;
+      PRICES.forEach(function (p) {
+        SIZES.forEach(function (s) { counts[c.id][p][s] = 0; });
+      });
+    });
+    save();
+    render();
+    undoFn = function () {
+      counts = snapshot;
+      save();
+      render();
+      showToast('Counts restored');
+    };
+    showToast((catId ? catLabel(catId) : 'All counts') + ' reset', true);
+    closeModal('resetOverlay');
+  }
+
+  document.getElementById('resetCurrent').addEventListener('click', function () { doReset(currentCat); });
+  document.getElementById('resetAll').addEventListener('click', function () { doReset(null); });
+
+  buildPanel();
+  render();
 })();
 </script>
 </body>

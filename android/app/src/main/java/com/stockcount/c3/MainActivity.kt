@@ -6,11 +6,17 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,13 +39,12 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -47,6 +52,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -67,9 +73,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -82,12 +91,18 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+data class SleeveCategory(val id: String, val label: String, val accent: Color)
+
+val CATEGORIES = listOf(
+    SleeveCategory("SS", "Short Sleeve", Color(0xFF1A73E8)),
+    SleeveCategory("LS", "Long Sleeve", Color(0xFF7C3AED)),
+)
 val PRICES = listOf("RM25", "RM35", "RM45", "RM55")
 val SIZES = listOf("XS", "S", "M", "L", "XL")
 
 private const val PREFS_NAME = "c3_stock_count"
 
-private fun key(price: String, size: String) = "$price-$size"
+private fun key(cat: String, price: String, size: String) = "$cat-$price-$size"
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF1A73E8),
@@ -101,12 +116,22 @@ private val LightColors = lightColorScheme(
     error = Color(0xFFC81E1E),
 )
 
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFF8AB4F8),
+    onPrimary = Color(0xFF062E6F),
+    primaryContainer = Color(0xFF284B7E),
+    onPrimaryContainer = Color(0xFFD8E6FB),
+    surface = Color(0xFF1B2025),
+    background = Color(0xFF111418),
+    error = Color(0xFFF87171),
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme(colorScheme = LightColors) {
+            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors) {
                 StockCountApp()
             }
         }
@@ -121,41 +146,100 @@ fun StockCountApp() {
 
     val counts = remember {
         mutableStateMapOf<String, Int>().apply {
+            // Migrate v1 data (no sleeve category) into Short Sleeve
+            val editor = prefs.edit()
+            var migrated = false
             PRICES.forEach { p ->
-                SIZES.forEach { s -> put(key(p, s), prefs.getInt(key(p, s), 0)) }
+                SIZES.forEach { s ->
+                    val oldKey = "$p-$s"
+                    if (prefs.contains(oldKey)) {
+                        editor.putInt(key("SS", p, s), prefs.getInt(oldKey, 0))
+                        editor.remove(oldKey)
+                        migrated = true
+                    }
+                }
+            }
+            if (migrated) editor.apply()
+            CATEGORIES.forEach { c ->
+                PRICES.forEach { p ->
+                    SIZES.forEach { s ->
+                        put(key(c.id, p, s), prefs.getInt(key(c.id, p, s), 0))
+                    }
+                }
             }
         }
     }
 
-    fun setCount(price: String, size: String, value: Int) {
-        val v = value.coerceAtLeast(0)
-        counts[key(price, size)] = v
-        prefs.edit().putInt(key(price, size), v).apply()
+    fun setCount(cat: String, price: String, size: String, value: Int) {
+        val v = value.coerceIn(0, 99999)
+        counts[key(cat, price, size)] = v
+        prefs.edit().putInt(key(cat, price, size), v).apply()
     }
 
+    var selectedCatId by remember { mutableStateOf(CATEGORIES.first().id) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var showSummary by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
-    var editTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var editTarget by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
 
-    val grandTotal = counts.values.sum()
-    fun subtotal(price: String) = SIZES.sumOf { counts[key(price, it)] ?: 0 }
+    val selectedCat = CATEGORIES.first { it.id == selectedCatId }
+
+    fun subtotal(cat: String, price: String) = SIZES.sumOf { counts[key(cat, price, it)] ?: 0 }
+    fun catTotal(cat: String) = PRICES.sumOf { subtotal(cat, it) }
+    val grandTotal = CATEGORIES.sumOf { catTotal(it.id) }
 
     fun buildSummary(): String = buildString {
         appendLine("C3 Stock Count")
         appendLine("Date: " + SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date()))
-        appendLine()
-        PRICES.forEach { p ->
-            appendLine(p)
-            SIZES.forEach { s -> appendLine("$s : ${counts[key(p, s)] ?: 0} pcs") }
-            appendLine("Subtotal : ${subtotal(p)} pcs")
+        CATEGORIES.forEach { c ->
             appendLine()
+            appendLine("== ${c.label.uppercase()} ==")
+            PRICES.forEach { p ->
+                appendLine()
+                appendLine(p)
+                SIZES.forEach { s -> appendLine("$s : ${counts[key(c.id, p, s)] ?: 0} pcs") }
+                appendLine("Subtotal : ${subtotal(c.id, p)} pcs")
+            }
+            appendLine()
+            appendLine("${c.label} Total : ${catTotal(c.id)} pcs")
         }
+        appendLine()
         append("GRAND TOTAL : $grandTotal pcs")
+    }
+
+    fun restoreSnapshot(snapshot: Map<String, Int>) {
+        val editor = prefs.edit()
+        snapshot.forEach { (k, v) ->
+            counts[k] = v
+            editor.putInt(k, v)
+        }
+        editor.apply()
+    }
+
+    fun resetCounts(catId: String?) {
+        val snapshot = counts.toMap()
+        val editor = prefs.edit()
+        CATEGORIES.filter { catId == null || it.id == catId }.forEach { c ->
+            PRICES.forEach { p ->
+                SIZES.forEach { s ->
+                    counts[key(c.id, p, s)] = 0
+                    editor.putInt(key(c.id, p, s), 0)
+                }
+            }
+        }
+        editor.apply()
+        val label = if (catId == null) "All counts" else CATEGORIES.first { it.id == catId }.label
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = "$label reset",
+                actionLabel = "UNDO"
+            )
+            if (result == SnackbarResult.ActionPerformed) restoreSnapshot(snapshot)
+        }
     }
 
     Scaffold(
@@ -167,7 +251,7 @@ fun StockCountApp() {
                     Column {
                         Text("C3 Stock Count", fontWeight = FontWeight.Bold)
                         Text(
-                            "Count by price & size · auto-saved",
+                            "Count by sleeve, price & size · auto-saved",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
@@ -189,15 +273,17 @@ fun StockCountApp() {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Total counted",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                        )
-                        Text(
                             "$grandTotal pcs",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.animateContentSize()
+                        )
+                        Text(
+                            CATEGORIES.joinToString("  ·  ") {
+                                "${it.label.split(" ").first()} ${catTotal(it.id)}"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
                     }
                     OutlinedButton(
@@ -209,18 +295,67 @@ fun StockCountApp() {
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = { showSummary = true },
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = selectedCat.accent)
                     ) {
-                        Text("Summary")
+                        Text("Summary", color = Color.White)
                     }
                 }
             }
         }
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+
+            // Sleeve category switcher
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CATEGORIES.forEach { cat ->
+                    val selected = cat.id == selectedCatId
+                    val bg by animateColorAsState(
+                        if (selected) cat.accent else MaterialTheme.colorScheme.surface,
+                        label = "catBg"
+                    )
+                    Surface(
+                        onClick = { selectedCatId = cat.id },
+                        shape = RoundedCornerShape(14.dp),
+                        color = bg,
+                        border = if (selected) null else BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                cat.label,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (selected) Color.White
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                "${catTotal(cat.id)} pcs",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) Color.White.copy(alpha = 0.85f)
+                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                            )
+                        }
+                    }
+                }
+            }
+
             TabRow(
                 selectedTabIndex = selectedTab,
-                containerColor = MaterialTheme.colorScheme.surface
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = selectedCat.accent
             ) {
                 PRICES.forEachIndexed { i, price ->
                     Tab(
@@ -230,12 +365,10 @@ fun StockCountApp() {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(price, fontWeight = FontWeight.Bold)
                                 Text(
-                                    "${subtotal(price)} pcs",
+                                    "${subtotal(selectedCatId, price)} pcs",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (selectedTab == i)
-                                        MaterialTheme.colorScheme.primary
-                                    else
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                                    color = if (selectedTab == i) selectedCat.accent
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                                 )
                             }
                         }
@@ -246,17 +379,31 @@ fun StockCountApp() {
             val price = PRICES[selectedTab]
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(SIZES.size) { idx ->
                     val size = SIZES[idx]
                     SizeRow(
                         size = size,
-                        count = counts[key(price, size)] ?: 0,
-                        onMinus = { setCount(price, size, (counts[key(price, size)] ?: 0) - 1) },
-                        onPlus = { setCount(price, size, (counts[key(price, size)] ?: 0) + 1) },
-                        onEdit = { editTarget = price to size }
+                        accent = selectedCat.accent,
+                        count = counts[key(selectedCatId, price, size)] ?: 0,
+                        onChange = { delta ->
+                            setCount(
+                                selectedCatId, price, size,
+                                (counts[key(selectedCatId, price, size)] ?: 0) + delta
+                            )
+                        },
+                        onEdit = { editTarget = Triple(selectedCatId, price, size) }
+                    )
+                }
+                item {
+                    Text(
+                        "Tip: long-press + or − to count by 5. Tap the number to type it in.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                     )
                 }
             }
@@ -264,13 +411,14 @@ fun StockCountApp() {
     }
 
     // Direct-entry dialog
-    editTarget?.let { (price, size) ->
+    editTarget?.let { (cat, price, size) ->
+        val catLabel = CATEGORIES.first { it.id == cat }.label
         var text by remember(editTarget) {
-            mutableStateOf((counts[key(price, size)] ?: 0).toString())
+            mutableStateOf((counts[key(cat, price, size)] ?: 0).toString())
         }
         AlertDialog(
             onDismissRequest = { editTarget = null },
-            title = { Text("$price · $size") },
+            title = { Text("$catLabel · $price · $size") },
             text = {
                 OutlinedTextField(
                     value = text,
@@ -282,7 +430,7 @@ fun StockCountApp() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    setCount(price, size, text.toIntOrNull() ?: 0)
+                    setCount(cat, price, size, text.toIntOrNull() ?: 0)
                     editTarget = null
                 }) { Text("Save") }
             },
@@ -292,18 +440,23 @@ fun StockCountApp() {
         )
     }
 
-    // Reset confirmation
+    // Reset dialog: current category or everything
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
-            title = { Text("Reset all counts?") },
-            text = { Text("All quantities will be set back to 0. This cannot be undone.") },
+            title = { Text("Reset counts?") },
+            text = { Text("Choose what to reset. You can undo right after.") },
             confirmButton = {
-                TextButton(onClick = {
-                    PRICES.forEach { p -> SIZES.forEach { s -> setCount(p, s, 0) } }
-                    showResetDialog = false
-                    scope.launch { snackbarHostState.showSnackbar("All counts reset") }
-                }) { Text("Reset", color = MaterialTheme.colorScheme.error) }
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = {
+                        showResetDialog = false
+                        resetCounts(selectedCatId)
+                    }) { Text("Reset ${selectedCat.label} only") }
+                    TextButton(onClick = {
+                        showResetDialog = false
+                        resetCounts(null)
+                    }) { Text("Reset EVERYTHING", color = MaterialTheme.colorScheme.error) }
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showResetDialog = false }) { Text("Cancel") }
@@ -315,7 +468,6 @@ fun StockCountApp() {
     if (showSummary) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val summary = buildSummary()
-        val context2 = LocalContext.current
         ModalBottomSheet(
             onDismissRequest = { showSummary = false },
             sheetState = sheetState
@@ -368,7 +520,7 @@ fun StockCountApp() {
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, summary)
                             }
-                            context2.startActivity(Intent.createChooser(intent, "Share stock count"))
+                            context.startActivity(Intent.createChooser(intent, "Share stock count"))
                         },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
@@ -383,12 +535,44 @@ fun StockCountApp() {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CounterButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    container: Color,
+    content: Color,
+    contentDescription: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(container)
+            .combinedClickable(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = contentDescription, tint = content)
+    }
+}
+
 @Composable
 fun SizeRow(
     size: String,
+    accent: Color,
     count: Int,
-    onMinus: () -> Unit,
-    onPlus: () -> Unit,
+    onChange: (Int) -> Unit,
     onEdit: () -> Unit
 ) {
     Card(
@@ -405,27 +589,20 @@ fun SizeRow(
             Box(
                 modifier = Modifier
                     .size(46.dp)
-                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                    .background(accent.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    size,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                Text(size, fontWeight = FontWeight.ExtraBold, color = accent)
             }
             Spacer(Modifier.weight(1f))
-            FilledIconButton(
-                onClick = onMinus,
-                modifier = Modifier.size(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = Color(0xFFFDE8E8),
-                    contentColor = Color(0xFFC81E1E)
-                )
-            ) {
-                Icon(Icons.Rounded.Remove, contentDescription = "Decrease $size")
-            }
+            CounterButton(
+                icon = Icons.Rounded.Remove,
+                container = Color(0xFFC81E1E).copy(alpha = 0.12f),
+                content = Color(0xFFD03A3A),
+                contentDescription = "Decrease $size",
+                onClick = { onChange(-1) },
+                onLongClick = { onChange(-5) }
+            )
             TextButton(onClick = onEdit, modifier = Modifier.width(84.dp)) {
                 Text(
                     count.toString(),
@@ -436,17 +613,14 @@ fun SizeRow(
                     modifier = Modifier.fillMaxWidth().animateContentSize()
                 )
             }
-            FilledIconButton(
-                onClick = onPlus,
-                modifier = Modifier.size(52.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = Color(0xFFDEF7EC),
-                    contentColor = Color(0xFF057A55)
-                )
-            ) {
-                Icon(Icons.Rounded.Add, contentDescription = "Increase $size")
-            }
+            CounterButton(
+                icon = Icons.Rounded.Add,
+                container = Color(0xFF057A55).copy(alpha = 0.12f),
+                content = Color(0xFF0E9F6E),
+                contentDescription = "Increase $size",
+                onClick = { onChange(1) },
+                onLongClick = { onChange(5) }
+            )
         }
     }
 }
