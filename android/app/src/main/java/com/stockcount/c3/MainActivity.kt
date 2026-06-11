@@ -98,7 +98,7 @@ val CATEGORIES = listOf(
     SleeveCategory("LS", "Long Sleeve", Color(0xFF7C3AED)),
 )
 val PRICES = listOf("RM25", "RM35", "RM45", "RM55")
-val SIZES = listOf("XS", "S", "M", "L", "XL")
+val SIZES = listOf("XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL")
 
 private const val PREFS_NAME = "c3_stock_count"
 

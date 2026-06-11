@@ -1,6 +1,6 @@
 # C3 Stock Count App
 
-A simple app for manually counting C3 stock by **sleeve type** (Short / Long Sleeve), **price category** (RM25 / RM35 / RM45 / RM55) and **size** (XS–XL) — no SKU details needed.
+A simple app for manually counting C3 stock by **sleeve type** (Short / Long Sleeve), **price category** (RM25 / RM35 / RM45 / RM55) and **size** (XS–5XL) — no SKU details needed.
 
 Two versions are included:
 
