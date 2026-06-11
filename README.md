@@ -1,21 +1,45 @@
 # C3 Stock Count App
 
-A simple mobile-friendly app for manually counting C3 stock by **price category** and **size** — no SKU details needed.
+A simple app for manually counting C3 stock by **price category** (RM25 / RM35 / RM45 / RM55) and **size** (XS–XL) — no SKU details needed.
 
-## How to use
+Two versions are included:
 
-1. Open `index.html` in any browser (phone or computer). No installation or internet needed after opening.
-2. Pick a price tab: **RM25 / RM35 / RM45 / RM55**.
-3. Tap **+** or **−** for each size (XS, S, M, L, XL) as you count. You can also type a number directly.
-4. Counts are **auto-saved on your device** — closing or refreshing the page won't lose your progress.
-5. When done, tap **Summary** to see the full report, then:
-   - **Copy** — copies the report to your clipboard, ready to paste anywhere.
-   - **Share** — opens your phone's share menu (or WhatsApp) to send the report.
-6. Use **Reset** to clear all counts and start a new count (asks for confirmation first).
+| Version | Where | Best for |
+|---|---|---|
+| **Android app** | `android/` (Kotlin + Jetpack Compose) | Installing on staff phones as a real app |
+| **Web page** | `index.html` | Quick use on any device, no install |
+
+## Android app
+
+### Install from APK
+
+Build the APK (or use one provided to you), copy it to the phone, tap to install. You may need to allow "Install from unknown sources".
+
+### Build it yourself
+
+Open the `android/` folder in Android Studio and press Run, or from the command line:
+
+```bash
+cd android
+./gradlew assembleDebug
+# APK appears at app/build/outputs/apk/debug/app-debug.apk
+```
+
+Requires Android Studio (or Android SDK 35) and JDK 17+. Minimum supported phone: Android 8.0.
+
+### Features
+
+- Price tabs with live subtotals; big +/− buttons per size, sized for thumbs
+- Tap the number to type a quantity directly (for counting whole stacks)
+- Every tap is auto-saved — closing the app never loses the count
+- **Summary** generates the report in the required format with subtotals and a grand total, with one-tap **Copy** and **Share** (WhatsApp, email, etc.)
+- **Reset** clears all counts after a confirmation
+
+## Web version
+
+Open `index.html` in any browser. Same features, saved per device via the browser. On a phone, use "Add to Home Screen" to make it feel like an app.
 
 ## Report format
-
-The summary follows the required format, with subtotals and a grand total added for easy checking:
 
 ```
 RM25
@@ -28,7 +52,3 @@ Subtotal : 94 pcs
 ...
 GRAND TOTAL : 376 pcs
 ```
-
-## Tip for phones
-
-Open the page in Chrome/Safari and choose **"Add to Home Screen"** to use it like a regular app.
